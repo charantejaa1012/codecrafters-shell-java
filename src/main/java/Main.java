@@ -9,8 +9,6 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
-    static int jobIdCounter = 1;
-
     static class Job {
         int id;
         Process process;
@@ -226,7 +224,19 @@ public class Main {
                             Process process = pb.start();
                             if (runInBackground) {
                                 Job job = new Job();
-                                job.id = jobIdCounter++;
+                                int newId = 1;
+                                while (true) {
+                                    boolean used = false;
+                                    for (Job j : backgroundJobs) {
+                                        if (j.id == newId) {
+                                            used = true;
+                                            break;
+                                        }
+                                    }
+                                    if (!used) break;
+                                    newId++;
+                                }
+                                job.id = newId;
                                 job.process = process;
                                 job.cmdLine = input.trim();
                                 backgroundJobs.add(job);
