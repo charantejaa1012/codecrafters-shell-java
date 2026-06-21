@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
+    static int jobIdCounter = 1;
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         String currentDir = System.getProperty("user.dir");
@@ -20,6 +22,13 @@ public class Main {
             List<String> parsedArgs = parseInput(input);
             if (parsedArgs.isEmpty()) continue;
             
+            boolean runInBackground = false;
+            if (parsedArgs.get(parsedArgs.size() - 1).equals("&")) {
+                runInBackground = true;
+                parsedArgs.remove(parsedArgs.size() - 1);
+                if (parsedArgs.isEmpty()) continue;
+            }
+
             String redirectOut = null;
             boolean appendOut = false;
             String redirectErr = null;
@@ -162,12 +171,15 @@ public class Main {
                                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             }
                             Process process = pb.start();
-                            process.waitFor();
+                            if (runInBackground) {
+                                System.out.println("[" + jobIdCounter++ + "] " + process.pid());
+                            } else {
+                                process.waitFor();
+                            }
                         } catch (IOException | InterruptedException e) {
                             err.println(e.getMessage());
                         }
                     } else {
-                        // Original behavior for command not found was to System.out, let's keep it on standard output (or err if we strictly follow POSIX, but let's use err to be safe if redirected)
                         out.println(input + ": command not found");
                     }
                 }
@@ -266,6 +278,13 @@ public class Main {
                 if (isAppend) {
                     i++;
                 }
+            } else if (c == '&' && !inSingleQuotes && !inDoubleQuotes) {
+                if (inArg) {
+                    args.add(currentArg.toString());
+                    currentArg.setLength(0);
+                }
+                args.add("&");
+                inArg = false;
             } else if (c == ' ' || c == '\t') {
                 if (inSingleQuotes || inDoubleQuotes) {
                     currentArg.append(c);
