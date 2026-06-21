@@ -62,15 +62,33 @@ public class Main {
             boolean customErr = false;
 
             try {
+                File outFile = null;
+                File errFile = null;
+
                 if (redirectOut != null) {
-                    File outFile = new File(currentDir, redirectOut);
-                    out = new PrintStream(new FileOutputStream(outFile, appendOut));
-                    customOut = true;
+                    Path p = Paths.get(redirectOut);
+                    if (!p.isAbsolute()) p = Paths.get(currentDir, redirectOut);
+                    outFile = p.normalize().toFile();
+                    try {
+                        out = new PrintStream(new FileOutputStream(outFile, appendOut));
+                        customOut = true;
+                    } catch (IOException e) {
+                        System.err.println("bash: " + redirectOut + ": No such file or directory");
+                        continue;
+                    }
                 }
                 if (redirectErr != null) {
-                    File errFile = new File(currentDir, redirectErr);
-                    err = new PrintStream(new FileOutputStream(errFile, appendErr));
-                    customErr = true;
+                    Path p = Paths.get(redirectErr);
+                    if (!p.isAbsolute()) p = Paths.get(currentDir, redirectErr);
+                    errFile = p.normalize().toFile();
+                    try {
+                        err = new PrintStream(new FileOutputStream(errFile, appendErr));
+                        customErr = true;
+                    } catch (IOException e) {
+                        System.err.println("bash: " + redirectErr + ": No such file or directory");
+                        if (customOut) out.close();
+                        continue;
+                    }
                 }
 
                 String cmd = parsedArgs.get(0);
@@ -134,12 +152,12 @@ public class Main {
                             ProcessBuilder pb = new ProcessBuilder(parsedArgs);
                             pb.directory(new File(currentDir));
                             if (redirectOut != null) {
-                                pb.redirectOutput(appendOut ? ProcessBuilder.Redirect.appendTo(new File(currentDir, redirectOut)) : ProcessBuilder.Redirect.to(new File(currentDir, redirectOut)));
+                                pb.redirectOutput(appendOut ? ProcessBuilder.Redirect.appendTo(outFile) : ProcessBuilder.Redirect.to(outFile));
                             } else {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
                             if (redirectErr != null) {
-                                pb.redirectError(appendErr ? ProcessBuilder.Redirect.appendTo(new File(currentDir, redirectErr)) : ProcessBuilder.Redirect.to(new File(currentDir, redirectErr)));
+                                pb.redirectError(appendErr ? ProcessBuilder.Redirect.appendTo(errFile) : ProcessBuilder.Redirect.to(errFile));
                             } else {
                                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             }
