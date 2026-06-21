@@ -7,6 +7,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.TimeUnit;
 
 public class Main {
     static class Job {
@@ -93,18 +94,23 @@ public class Main {
             int jobsSize = backgroundJobs.size();
             for (int i = 0; i < jobsSize; i++) {
                 Job job = backgroundJobs.get(i);
+                // Give recently-terminated processes a moment to be reaped
+                if (job.process.isAlive()) {
+                    try { job.process.waitFor(100, TimeUnit.MILLISECONDS); } catch (InterruptedException e) {}
+                }
                 String status;
                 String displayCmd = job.cmdLine;
+                // Always strip trailing & from the displayed command line
+                if (displayCmd.endsWith(" &")) {
+                    displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
+                } else if (displayCmd.endsWith("&")) {
+                    displayCmd = displayCmd.substring(0, displayCmd.length() - 1);
+                }
                 if (job.process.isAlive()) {
                     status = "Running";
                 } else {
                     status = "Done";
                     jobsToRemove.add(job);
-                    if (displayCmd.endsWith(" &")) {
-                        displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
-                    } else if (displayCmd.endsWith("&")) {
-                        displayCmd = displayCmd.substring(0, displayCmd.length() - 1);
-                    }
                 }
                 char sign = ' ';
                 if (i == jobsSize - 1) sign = '+';
