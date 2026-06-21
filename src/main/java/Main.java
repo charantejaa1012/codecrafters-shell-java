@@ -9,8 +9,17 @@ public class Main {
             System.out.print("$ ");
             String input = scanner.nextLine();
             
-            if (input.equals("exit 0")) {
-                break;
+            if (input.equals("exit") || input.startsWith("exit ")) {
+                int status = 0;
+                String[] parts = input.split(" ");
+                if (parts.length > 1) {
+                    try {
+                        status = Integer.parseInt(parts[1]);
+                    } catch (NumberFormatException e) {
+                        // do nothing
+                    }
+                }
+                System.exit(status);
             } else if (input.startsWith("echo ")) {
                 System.out.println(input.substring(5));
             } else if (input.startsWith("type ")) {
