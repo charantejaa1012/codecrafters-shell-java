@@ -169,9 +169,9 @@ public class Main {
                     }
                     out.println();
                 } else if (cmd.equals("jobs")) {
-                    List<Job> toRemove = new ArrayList<>();
-                    int size = backgroundJobs.size();
-                    for (int i = 0; i < size; i++) {
+                    List<Job> jobsToRemove = new ArrayList<>();
+                    int jobsSize = backgroundJobs.size();
+                    for (int i = 0; i < jobsSize; i++) {
                         Job job = backgroundJobs.get(i);
                         String status;
                         String displayCmd = job.cmdLine;
@@ -179,7 +179,7 @@ public class Main {
                             status = "Running";
                         } else {
                             status = "Done";
-                            toRemove.add(job);
+                            jobsToRemove.add(job);
                             if (displayCmd.endsWith(" &")) {
                                 displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
                             } else if (displayCmd.endsWith("&")) {
@@ -187,12 +187,12 @@ public class Main {
                             }
                         }
                         char sign = ' ';
-                        if (i == size - 1) sign = '+';
-                        else if (i == size - 2) sign = '-';
+                        if (i == jobsSize - 1) sign = '+';
+                        else if (i == jobsSize - 2) sign = '-';
                         
                         out.printf("[%d]%c  %s                 %s\n", job.id, sign, status, displayCmd);
                     }
-                    backgroundJobs.removeAll(toRemove);
+                    backgroundJobs.removeAll(jobsToRemove);
                 } else if (cmd.equals("type")) {
                     if (parsedArgs.size() > 1) {
                         String typeCmd = parsedArgs.get(1);
