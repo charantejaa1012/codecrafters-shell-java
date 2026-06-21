@@ -234,58 +234,91 @@ public class Main {
                     prevInputFile = currentPipeFile;
                     i++;
                 } else {
-                    List<ProcessBuilder> pbs = new ArrayList<>();
+                    // Collect consecutive external commands into one pipeline segment
+                    List<List<String>> extSegment = new ArrayList<>();
+                    List<Redirects> extRedirects = new ArrayList<>();
                     while (i < pipelineCommands.size() && !pipelineCommands.get(i).isEmpty() && !isBuiltin(pipelineCommands.get(i).get(0))) {
-                        List<String> extArgs = pipelineCommands.get(i);
+                        List<String> extArgs = new ArrayList<>(pipelineCommands.get(i));
                         Redirects r = extractRedirects(extArgs);
-
-                        String path = getPath(extArgs.get(0));
-                        if (path == null) {
-                            System.out.println(extArgs.get(0) + ": command not found");
-                            break;
-                        }
-
-                        ProcessBuilder pb = new ProcessBuilder(extArgs);
-                        pb.directory(new File(currentDir));
-
-                        if (pbs.isEmpty() && prevInputFile != null) {
-                            pb.redirectInput(prevInputFile);
-                        } else if (pbs.isEmpty()) {
-                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                        }
-
-                        boolean isLastInPipeline = (i == pipelineCommands.size() - 1);
-                        if (isLastInPipeline || r.out != null) {
-                            if (r.out != null) {
-                                Path p = Paths.get(r.out);
-                                if (!p.isAbsolute()) p = Paths.get(currentDir, r.out);
-                                pb.redirectOutput(r.appendOut ? ProcessBuilder.Redirect.appendTo(p.normalize().toFile()) : ProcessBuilder.Redirect.to(p.normalize().toFile()));
-                            } else {
-                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                            }
-                        }
-
-                        if (r.err != null) {
-                            Path p = Paths.get(r.err);
-                            if (!p.isAbsolute()) p = Paths.get(currentDir, r.err);
-                            pb.redirectError(r.appendErr ? ProcessBuilder.Redirect.appendTo(p.normalize().toFile()) : ProcessBuilder.Redirect.to(p.normalize().toFile()));
-                        } else {
-                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                        }
-
-                        pbs.add(pb);
+                        extSegment.add(extArgs);
+                        extRedirects.add(r);
                         i++;
                     }
 
-                    if (!pbs.isEmpty()) {
-                        try {
-                            List<Process> procs = ProcessBuilder.startPipeline(pbs);
-                            allExternalProcesses.addAll(procs);
-                        } catch (IOException e) {
-                            System.err.println(e.getMessage());
+                    if (!extSegment.isEmpty()) {
+                        List<ProcessBuilder> pbs = new ArrayList<>();
+                        boolean anyNotFound = false;
+
+                        for (int si = 0; si < extSegment.size(); si++) {
+                            List<String> extArgs = extSegment.get(si);
+                            Redirects r = extRedirects.get(si);
+
+                            String path = getPath(extArgs.get(0));
+                            if (path == null) {
+                                System.out.println(extArgs.get(0) + ": command not found");
+                                anyNotFound = true;
+                                break;
+                            }
+
+                            ProcessBuilder pb = new ProcessBuilder(extArgs);
+                            pb.directory(new File(currentDir));
+
+                            // First in segment: handle input
+                            if (si == 0) {
+                                if (prevInputFile != null) {
+                                    pb.redirectInput(prevInputFile);
+                                } else {
+                                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                                }
+                            }
+                            // For intermediate processes, leave input/output unset
+                            // so startPipeline can wire them together via pipes
+
+                            // Last in overall pipeline: direct stdout to terminal (or file)
+                            boolean isLastOverall = (i == pipelineCommands.size()) && (si == extSegment.size() - 1);
+                            // Last in this external segment but more commands follow (builtins): pipe to temp file
+                            boolean isLastInSegment = (si == extSegment.size() - 1);
+
+                            if (isLastInSegment) {
+                                if (r.out != null) {
+                                    Path p = Paths.get(r.out);
+                                    if (!p.isAbsolute()) p = Paths.get(currentDir, r.out);
+                                    pb.redirectOutput(r.appendOut ? ProcessBuilder.Redirect.appendTo(p.normalize().toFile()) : ProcessBuilder.Redirect.to(p.normalize().toFile()));
+                                } else if (isLastOverall) {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                                } else {
+                                    // More commands follow (builtins) — pipe to temp file
+                                    File tempOut = File.createTempFile("codecrafters_pipe", ".tmp");
+                                    tempOut.deleteOnExit();
+                                    pb.redirectOutput(ProcessBuilder.Redirect.to(tempOut));
+                                    prevInputFile = tempOut;
+                                }
+                            }
+                            // intermediate processes: no output redirect set (startPipeline handles it)
+
+                            if (r.err != null) {
+                                Path p = Paths.get(r.err);
+                                if (!p.isAbsolute()) p = Paths.get(currentDir, r.err);
+                                pb.redirectError(r.appendErr ? ProcessBuilder.Redirect.appendTo(p.normalize().toFile()) : ProcessBuilder.Redirect.to(p.normalize().toFile()));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
+
+                            pbs.add(pb);
+                        }
+
+                        if (!anyNotFound && !pbs.isEmpty()) {
+                            try {
+                                List<Process> procs = ProcessBuilder.startPipeline(pbs);
+                                allExternalProcesses.addAll(procs);
+                            } catch (IOException e) {
+                                System.err.println(e.getMessage());
+                            }
+                        }
+                        if (anyNotFound || i >= pipelineCommands.size()) {
+                            prevInputFile = null;
                         }
                     }
-                    prevInputFile = null;
                 }
             }
 
