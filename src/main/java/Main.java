@@ -1,10 +1,14 @@
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
+        String currentDir = System.getProperty("user.dir");
+        
         while (true) {
             System.out.print("$ ");
             String input = scanner.nextLine();
@@ -20,11 +24,31 @@ public class Main {
                     }
                 }
                 System.exit(status);
+            } else if (input.equals("pwd")) {
+                System.out.println(currentDir);
+            } else if (input.startsWith("cd ")) {
+                String target = input.substring(3).trim();
+                if (target.startsWith("~")) {
+                    String home = System.getenv("HOME");
+                    if (home == null) home = System.getProperty("user.home");
+                    target = target.replaceFirst("~", home);
+                }
+                Path targetPath = Paths.get(target);
+                if (!targetPath.isAbsolute()) {
+                    targetPath = Paths.get(currentDir, target);
+                }
+                targetPath = targetPath.normalize();
+                File targetFile = targetPath.toFile();
+                if (targetFile.exists() && targetFile.isDirectory()) {
+                    currentDir = targetPath.toString();
+                } else {
+                    System.out.println("cd: " + input.substring(3).trim() + ": No such file or directory");
+                }
             } else if (input.startsWith("echo ")) {
                 System.out.println(input.substring(5));
             } else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
-                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")) {
+                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd")) {
                     System.out.println(cmd + " is a shell builtin");
                 } else {
                     String path = getPath(cmd);
@@ -41,6 +65,7 @@ public class Main {
                 if (path != null) {
                     try {
                         ProcessBuilder pb = new ProcessBuilder(parts);
+                        pb.directory(new File(currentDir));
                         pb.inheritIO();
                         Process process = pb.start();
                         process.waitFor();
