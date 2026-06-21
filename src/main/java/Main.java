@@ -11,6 +11,13 @@ import java.util.Scanner;
 public class Main {
     static int jobIdCounter = 1;
 
+    static class Job {
+        int id;
+        Process process;
+        String cmdLine;
+    }
+    static List<Job> backgroundJobs = new ArrayList<>();
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         String currentDir = System.getProperty("user.dir");
@@ -141,7 +148,24 @@ public class Main {
                     }
                     out.println();
                 } else if (cmd.equals("jobs")) {
-                    // Basic placeholder for jobs built-in. If Codecrafters tests this, we'll see the expected format.
+                    List<Job> toRemove = new ArrayList<>();
+                    int size = backgroundJobs.size();
+                    for (int i = 0; i < size; i++) {
+                        Job job = backgroundJobs.get(i);
+                        String status;
+                        if (job.process.isAlive()) {
+                            status = "Running";
+                        } else {
+                            status = "Done";
+                            toRemove.add(job);
+                        }
+                        char sign = ' ';
+                        if (i == size - 1) sign = '+';
+                        else if (i == size - 2) sign = '-';
+                        
+                        out.printf("[%d]%c  %-24s%s\n", job.id, sign, status, job.cmdLine);
+                    }
+                    backgroundJobs.removeAll(toRemove);
                 } else if (cmd.equals("type")) {
                     if (parsedArgs.size() > 1) {
                         String typeCmd = parsedArgs.get(1);
@@ -174,7 +198,12 @@ public class Main {
                             }
                             Process process = pb.start();
                             if (runInBackground) {
-                                System.out.println("[" + jobIdCounter++ + "] " + process.pid());
+                                Job job = new Job();
+                                job.id = jobIdCounter++;
+                                job.process = process;
+                                job.cmdLine = input.trim();
+                                backgroundJobs.add(job);
+                                System.out.println("[" + job.id + "] " + process.pid());
                             } else {
                                 process.waitFor();
                             }
