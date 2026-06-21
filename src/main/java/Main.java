@@ -153,17 +153,23 @@ public class Main {
                     for (int i = 0; i < size; i++) {
                         Job job = backgroundJobs.get(i);
                         String status;
+                        String displayCmd = job.cmdLine;
                         if (job.process.isAlive()) {
                             status = "Running";
                         } else {
                             status = "Done";
                             toRemove.add(job);
+                            if (displayCmd.endsWith(" &")) {
+                                displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
+                            } else if (displayCmd.endsWith("&")) {
+                                displayCmd = displayCmd.substring(0, displayCmd.length() - 1);
+                            }
                         }
                         char sign = ' ';
                         if (i == size - 1) sign = '+';
                         else if (i == size - 2) sign = '-';
                         
-                        out.printf("[%d]%c  %-24s%s\n", job.id, sign, status, job.cmdLine);
+                        out.printf("[%d]%c  %s                 %s\n", job.id, sign, status, displayCmd);
                     }
                     backgroundJobs.removeAll(toRemove);
                 } else if (cmd.equals("type")) {
