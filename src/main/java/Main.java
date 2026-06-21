@@ -23,6 +23,27 @@ public class Main {
         String currentDir = System.getProperty("user.dir");
         
         while (true) {
+            List<Job> toRemove = new ArrayList<>();
+            int size = backgroundJobs.size();
+            for (int i = 0; i < size; i++) {
+                Job job = backgroundJobs.get(i);
+                if (!job.process.isAlive()) {
+                    String displayCmd = job.cmdLine;
+                    if (displayCmd.endsWith(" &")) {
+                        displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
+                    } else if (displayCmd.endsWith("&")) {
+                        displayCmd = displayCmd.substring(0, displayCmd.length() - 1);
+                    }
+                    char sign = ' ';
+                    if (i == size - 1) sign = '+';
+                    else if (i == size - 2) sign = '-';
+                    
+                    System.out.printf("[%d]%c  Done                 %s\n", job.id, sign, displayCmd);
+                    toRemove.add(job);
+                }
+            }
+            backgroundJobs.removeAll(toRemove);
+
             System.out.print("$ ");
             String input = scanner.nextLine();
             
